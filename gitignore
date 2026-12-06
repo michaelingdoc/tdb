@@ -1,0 +1,24 @@
+# ============================================================
+# Fichiers et dossiers que Git doit IGNORER (jamais envoyés sur GitHub)
+# ============================================================
+
+# Environnement virtuel : il se recrée avec « pip install -r requirements.txt »
+.venv/
+
+# Fichiers temporaires de Python
+__pycache__/
+*.pyc
+
+# Réglages personnels de Streamlit et de VS Code
+.streamlit/secrets.toml
+.vscode/
+
+# Fichiers de verrouillage temporaires d'Excel (~$entrees.xlsx…)
+~$*
+
+# Fichiers système Windows
+Thumbs.db
+desktop.ini
+
+# Dossier d'outils locaux (non lié au tableau de bord)
+.agents/
