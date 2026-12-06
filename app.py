@@ -9,7 +9,7 @@ import streamlit as st
 
 # --- 1. Réglages de la page -------------------------------------
 st.set_page_config(page_title="TDB - Entrées", page_icon="🚪", layout="wide")
-st.title("🚪 Entrées dans les bibliothèques")
+st.title("🚪 Entrées dans les bibliothèques - test")
 
 
 # --- 2. Chargement et préparation du CSV ------------------------
