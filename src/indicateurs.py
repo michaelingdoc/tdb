@@ -23,6 +23,13 @@ def pourcentage_fr(x):
     return f"{x * 100:+.1f} %".replace(".", ",")
 
 
+def part_fr(x):
+    """0.453 -> '45,3 %'   (une part, donc sans signe + ou -)"""
+    if x is None or pd.isna(x):
+        return "-"
+    return f"{x * 100:.1f} %".replace(".", ",")
+
+
 def periode_fr(numeros_mois):
     """[1, 2, ..., 10] -> 'de janvier à octobre' ; [1, ..., 12] -> 'année complète'"""
     numeros_mois = sorted(numeros_mois)
@@ -84,3 +91,19 @@ def evolution_annuelle(df):
         if resultat is not None:
             lignes.append(resultat)
     return pd.DataFrame(lignes)
+
+
+# --- Indicateur 3 : classement et parts ---------------------------
+def classement(df, colonne):
+    """Total des entrées par valeur de `colonne`, du plus grand au plus petit,
+    avec le rang et la part de chacun dans le total.
+
+    La même fonction sert deux fois :
+      classement(df, "Bibliothèque")  -> classement des bibliothèques
+      classement(df, "Regroupement")  -> part de chaque regroupement"""
+    tableau = df.groupby(colonne, as_index=False)["Entrées"].sum()
+    tableau = tableau[tableau["Entrées"] > 0]                 # rien à classer si 0
+    tableau = tableau.sort_values("Entrées", ascending=False)
+    tableau["Rang"] = range(1, len(tableau) + 1)
+    tableau["Part"] = tableau["Entrées"] / tableau["Entrées"].sum()
+    return tableau.reset_index(drop=True)

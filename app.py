@@ -1,5 +1,5 @@
 # ============================================================
-# TDB - Séance 5 : les entrées des bibliothèques + indicateurs N / N-1
+# TDB - Séance 6 : entrées + N / N-1 + classement et parts par regroupement
 # Lancer avec :  streamlit run app.py
 # ============================================================
 
@@ -9,9 +9,11 @@ import streamlit as st
 
 # Nos propres fonctions de calcul, rangées dans src/indicateurs.py
 from src.indicateurs import (
+    classement,
     comparaison_n_moins_1,
     evolution_annuelle,
     nombre_fr,
+    part_fr,
     pourcentage_fr,
 )
 
@@ -189,14 +191,74 @@ graphique_annees = alt.Chart(par_annee).mark_bar().encode(
 ).configure(locale=LOCALE_FR)
 st.altair_chart(graphique_annees, width="stretch")
 
-st.subheader("Entrées par bibliothèque")
-par_bibliotheque = df_filtre.groupby("Bibliothèque", as_index=False)["Entrées"].sum()
-graphique_bibliotheques = alt.Chart(par_bibliotheque).mark_bar().encode(
-    x=alt.X("Bibliothèque:N", title=None),          # :N = catégories sans ordre
-    y=alt.Y("Entrées:Q", title="Entrées"),          # :Q = valeurs numériques
-    tooltip=["Bibliothèque:N", alt.Tooltip("Entrées:Q", format=",.0f")],
-).configure(locale=LOCALE_FR)
-st.altair_chart(graphique_bibliotheques, width="stretch")
+# Une couleur fixe par regroupement, la même dans tous les graphiques
+# (palette vérifiée pour rester lisible par les personnes daltoniennes)
+COULEURS_REGROUPEMENT = alt.Scale(
+    domain=["ALLSH-PLURI", "DSP-EG", "SANTE-SCIENCES"],
+    range=["#257de0", "#f47230", "#00b894"],
+)
+
+colonne_gauche, colonne_droite = st.columns([3, 2])   # 3/5 et 2/5 de la largeur
+
+# --- Classement des bibliothèques (barres horizontales décroissantes) ---
+with colonne_gauche:
+    st.subheader("Classement des bibliothèques")
+    rangs = classement(df_filtre, "Bibliothèque")
+    # On rattache à chaque bibliothèque son regroupement, pour la couleur
+    rattachement = df[["Bibliothèque", "Regroupement"]].drop_duplicates()
+    rangs = rangs.merge(rattachement, on="Bibliothèque")
+    rangs["Entrées (texte)"] = rangs["Entrées"].apply(nombre_fr)
+    rangs["Part du total"] = rangs["Part"].apply(part_fr)
+
+    base = alt.Chart(rangs).encode(
+        # sort = l'ordre du tableau, déjà trié du plus grand au plus petit
+        y=alt.Y("Bibliothèque:N", sort=list(rangs["Bibliothèque"]), title=None),
+        # on prolonge l'axe de 15 % pour laisser la place aux nombres
+        x=alt.X("Entrées:Q", title="Entrées",
+                scale=alt.Scale(domain=[0, rangs["Entrées"].max() * 1.15])),
+    )
+    barres = base.mark_bar(cornerRadiusEnd=4).encode(
+        color=alt.Color("Regroupement:N", scale=COULEURS_REGROUPEMENT,
+                        legend=alt.Legend(orient="bottom")),
+        tooltip=["Rang:O", "Bibliothèque:N", "Regroupement:N",
+                 alt.Tooltip("Entrées (texte):N", title="Entrées"),
+                 "Part du total:N"],
+    )
+    valeurs = base.mark_text(align="left", dx=4).encode(text="Entrées (texte):N")
+
+    graphique_classement = (
+        (barres + valeurs)                        # + = superposer deux couches
+        .properties(height=alt.Step(26))          # 26 pixels par barre
+        .configure(locale=LOCALE_FR)
+    )
+    st.altair_chart(graphique_classement, width="stretch")
+
+# --- Part de chaque regroupement (anneau) -----------------------------
+with colonne_droite:
+    st.subheader("Part de chaque regroupement")
+    parts = classement(df_filtre, "Regroupement")
+    parts["Part du total"] = parts["Part"].apply(part_fr)
+    parts["Entrées (texte)"] = parts["Entrées"].apply(nombre_fr)
+
+    base = alt.Chart(parts).encode(
+        theta=alt.Theta("Entrées:Q", stack=True),               # taille des parts
+        order=alt.Order("Entrées:Q", sort="descending"),         # la plus grande d'abord
+        detail="Regroupement:N",                                 # une part par regroupement
+    )
+    anneau = base.mark_arc(innerRadius=65, outerRadius=115, padAngle=0.02,
+                           cornerRadius=4).encode(
+        color=alt.Color("Regroupement:N", scale=COULEURS_REGROUPEMENT,
+                        legend=alt.Legend(orient="bottom", title=None)),
+        tooltip=["Regroupement:N",
+                 alt.Tooltip("Entrées (texte):N", title="Entrées"),
+                 "Part du total:N"],
+    )
+    etiquettes = base.mark_text(radius=140, fontSize=13).encode(text="Part du total:N")
+
+    graphique_parts = (anneau + etiquettes).properties(height=340).configure(
+        locale=LOCALE_FR
+    )
+    st.altair_chart(graphique_parts, width="stretch")
 
 st.subheader("Évolution mensuelle")
 par_mois = df_filtre.groupby("Mois", as_index=False)["Entrées"].sum()
