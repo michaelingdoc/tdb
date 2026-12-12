@@ -260,6 +260,29 @@ with colonne_droite:
     )
     st.altair_chart(graphique_parts, width="stretch")
 
+    # --- part de chaque discipline (second anneau) ---
+    st.subheader("Part de chaque discipline")
+    parts_disc = classement(df_filtre, "Discipline")
+    parts_disc["Part du total"] = parts_disc["Part"].apply(part_fr)
+
+    base_disc = alt.Chart(parts_disc).encode(
+        theta=alt.Theta("Entrées:Q", stack=True),
+        order=alt.Order("Entrées:Q", sort="descending"),
+        detail="Discipline:N",
+    )
+    anneau_disc = base_disc.mark_arc(innerRadius=65, outerRadius=115, padAngle=0.02,
+                                     cornerRadius=4).encode(
+        color=alt.Color("Discipline:N", legend=alt.Legend(orient="bottom", title=None)),
+        tooltip=["Discipline:N", "Part du total:N"],
+    )
+    etiquettes_disc = base_disc.mark_text(radius=140, fontSize=13).encode(
+        text="Part du total:N"
+    )
+    graphique_disc = (anneau_disc + etiquettes_disc).properties(height=340).configure(
+        locale=LOCALE_FR
+    )
+    st.altair_chart(graphique_disc, width="stretch")
+    
 st.subheader("Évolution mensuelle")
 par_mois = df_filtre.groupby("Mois", as_index=False)["Entrées"].sum()
 graphique_mois = alt.Chart(par_mois).mark_line(point=True).encode(
