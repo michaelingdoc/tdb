@@ -4,6 +4,8 @@
 # Les pages importent ces fonctions et se chargent de les afficher.
 # ============================================================
 
+import unicodedata
+
 import pandas as pd
 
 NOMS_MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
@@ -11,9 +13,10 @@ NOMS_MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
 
 
 # --- Mise en forme des nombres « à la française » ---------------
-def nombre_fr(n):
-    """1234567 -> '1 234 567'"""
-    return f"{n:,.0f}".replace(",", " ")
+def nombre_fr(n, decimales=0):
+    """1234567 -> '1 234 567'   ;   nombre_fr(39.6, 1) -> '39,6'"""
+    texte = f"{n:,.{decimales}f}"
+    return texte.replace(",", " ").replace(".", ",")
 
 
 def pourcentage_fr(x):
@@ -129,3 +132,100 @@ def changements_de_perimetre(df, element, colonnes_suivies):
                     lignes.append({"Année": annee, element: nom,
                                    "Changement": f"{colonne} : {valeur_avant} → {valeur_apres}"})
     return pd.DataFrame(lignes, columns=["Année", element, "Changement"])
+
+
+# --- Indicateur 5 : effectifs des personnels ------------------------
+MESURES_PERSONNELS = ["Agents", "ETP", "ETP temps actif", "ETP effectif"]
+SEUIL_SECRET = 3   # en dessous de 3 agents, on masque ce qui touche aux absences
+
+# Première année où chaque mesure est suivie. Avant, elle n'est ni affichée
+# ni publiée (et ne sera pas reconstituée rétrospectivement).
+PREMIERE_ANNEE_SUIVIE = {"ETP temps actif": 2026, "ETP effectif": 2026}
+
+
+def effectifs(df, colonnes, mesure):
+    """Effectifs par groupe (`colonnes` : une liste de colonnes).
+    - « Agents » : nombre d'agents DIFFÉRENTS (ID agent), chacun compté une fois,
+      sur sa ligne principale (structure de rattachement) ;
+    - « ETP », « ETP temps actif », « ETP effectif » : somme des lignes
+      (un agent sur deux sites a son ETP réparti entre ses deux lignes)."""
+    if mesure == "Agents":
+        principal = df[df["Ligne principale"]]
+        resultat = principal.groupby(colonnes, observed=True)["ID agent"].nunique()
+    else:
+        resultat = df.groupby(colonnes, observed=True)[mesure].sum()
+    resultat = resultat.reset_index(name=mesure)
+
+    # SECRET STATISTIQUE : l'ETP effectif révèle les absences (maladie…).
+    # On retire les groupes de moins de SEUIL_SECRET agents présents.
+    if mesure == "ETP effectif":
+        presents = (df.groupby(colonnes, observed=True)["ID agent"].nunique()
+                    .reset_index(name="présents"))
+        resultat = resultat.merge(presents, on=colonnes)
+        resultat = resultat[resultat["présents"] >= SEUIL_SECRET].drop(columns="présents")
+    return resultat
+
+
+def tableau_par_structure(df, colonne):
+    """Tableau de synthèse par structure (ex. « Bibliothèque ») :
+    agents rattachés, agents présents, ETP, ETP temps actif, ETP effectif et
+    taux de présence (ETP effectif / ETP temps actif).
+    SECRET STATISTIQUE : si moins de SEUIL_SECRET agents sont présents, l'ETP
+    effectif et le taux sont masqués (ils pourraient révéler l'absence d'une personne)."""
+    rattaches = effectifs(df, [colonne], "Agents").rename(columns={"Agents": "Agents rattachés"})
+    presents = (df.groupby(colonne)["ID agent"].nunique()
+                .reset_index(name="Agents présents"))
+    etp = df.groupby(colonne)[["ETP", "ETP temps actif", "ETP effectif"]].sum().reset_index()
+    tableau = presents.merge(rattaches, on=colonne, how="left").merge(etp, on=colonne)
+    tableau["Agents rattachés"] = tableau["Agents rattachés"].fillna(0).astype(int)
+    tableau["Taux de présence"] = tableau["ETP effectif"] / tableau["ETP temps actif"]
+
+    trop_petit = tableau["Agents présents"] < SEUIL_SECRET
+    tableau.loc[trop_petit, ["ETP effectif", "Taux de présence"]] = None
+    return tableau.sort_values("ETP", ascending=False).reset_index(drop=True)
+
+
+def controle_qualite_personnels(df):
+    """Liste les anomalies de saisie à vérifier dans le fichier source (toutes années)."""
+    def resume(masque):
+        lignes = df.loc[masque]
+        ids = sorted(lignes["ID agent"].unique(), key=int)
+        texte = ", ".join(ids[:15]) + (" …" if len(ids) > 15 else "")
+        annees = ", ".join(str(a) for a in sorted(lignes["Année"].unique()))
+        return annees, texte
+
+    suivi_actif = df["Année"] >= PREMIERE_ANNEE_SUIVIE["ETP temps actif"]
+    suivi_effectif = df["Année"] >= PREMIERE_ANNEE_SUIVIE["ETP effectif"]
+    controles = [
+        ("Âge non renseigné ou illisible", df["Âge"].isna()),
+        ("Bibliothèque non renseignée", df["Bibliothèque"].isna()),
+        ("Pôle non renseigné", df["Pôle"].isna()),
+        ("Fonction non renseignée", df["Fonction"].isna()),
+        ("ETP égal à 0 (congé parental, disponibilité… : à vérifier)", df["ETP"] == 0),
+        # Ces deux mesures ne sont contrôlées qu'à partir de leur première année de suivi
+        ("ETP temps actif non renseigné", suivi_actif & df["ETP temps actif"].isna()),
+        ("ETP temps actif supérieur à l'ETP",
+         suivi_actif & (df["ETP temps actif"] > df["ETP"] + 1e-9)),
+        ("ETP effectif non renseigné", suivi_effectif & df["ETP effectif"].isna()),
+        ("ETP effectif supérieur à l'ETP temps actif",
+         suivi_effectif & (df["ETP effectif"] > df["ETP temps actif"] + 1e-9)),
+        ("Agent sur une seule ligne sans AGENT_GESTION = 1",
+         df["AGENT_GESTION"].isna() & df["Ligne principale"]),
+    ]
+    lignes = []
+    for nom, masque in controles:
+        if masque.any():
+            annees, ids = resume(masque)
+            lignes.append({"Contrôle": nom, "Années": annees,
+                           "Lignes": int(masque.sum()), "ID agent": ids})
+
+    # Même grade écrit de plusieurs façons (majuscules / minuscules, accents)
+    doublons = {}
+    for grade in df["Grade"].dropna().unique():
+        cle = unicodedata.normalize("NFKD", grade).encode("ascii", "ignore").decode().upper()
+        doublons.setdefault(cle, []).append(grade)
+    variantes = [" / ".join(sorted(v)) for v in doublons.values() if len(v) > 1]
+    if variantes:
+        lignes.append({"Contrôle": "Grade écrit de plusieurs façons", "Années": "",
+                       "Lignes": len(variantes), "ID agent": " ; ".join(variantes)})
+    return pd.DataFrame(lignes)

@@ -51,6 +51,18 @@ COULEURS_TYPOLOGIE = alt.Scale(
 )
 
 
+# Personnels
+# Structures sans regroupement (direction, services communs) : gris neutre
+COULEURS_REGROUPEMENT_ETENDU = alt.Scale(
+    domain=["ALLSH-PLURI", "DSP-EG", "SANTE-SCIENCES", "SERVICES COMMUNS"],
+    range=["#257de0", "#f47230", "#00b894", "#8c8c8c"],
+)
+# Catégories A / B / C : une seule teinte, du plus foncé au plus clair (ordre)
+COULEURS_CATEGORIE = alt.Scale(domain=["A", "B", "C"],
+                               range=["#0e3d7e", "#2370cd", "#84b9f3"])
+COULEURS_SEXE = alt.Scale(domain=["Femmes", "Hommes"], range=["#6a4ce2", "#f2a600"])
+
+
 def _legende(valeurs_presentes=None):
     """Légende sous le graphique. Si `valeurs_presentes` est donnée, la légende
     ne montre que les catégories réellement présentes dans les données."""
@@ -64,7 +76,7 @@ def barres_par_annee(df, valeur, couleur=None, echelle=None):
     par_annee = df.groupby(["Année"] + ([couleur] if couleur else []),
                            as_index=False)[valeur].sum()
     encodage = {
-        "x": alt.X("Année:O", title=None),
+        "x": alt.X("Année:O", title=None, axis=alt.Axis(labelAngle=0)),
         "y": alt.Y(f"{valeur}:Q", title=valeur),
         "tooltip": ["Année:O"] + ([f"{couleur}:N"] if couleur else [])
                    + [alt.Tooltip(f"{valeur}:Q", format=",.0f")],
@@ -90,12 +102,12 @@ def courbe_mensuelle(df, valeur):
 
 
 # --- Classement : barres horizontales décroissantes ---------------
-def barres_classement(rangs, etiquette, valeur, couleur, echelle):
+def barres_classement(rangs, etiquette, valeur, couleur, echelle, decimales=0):
     """rangs : tableau produit par classement(), déjà trié.
     etiquette : colonne affichée à gauche (ex. « Bibliothèque »)
     couleur / echelle : colonne et charte utilisées pour colorer les barres"""
     rangs = rangs.copy()
-    rangs["Valeur (texte)"] = rangs[valeur].apply(nombre_fr)
+    rangs["Valeur (texte)"] = rangs[valeur].apply(nombre_fr, decimales=decimales)
     rangs["Part du total"] = rangs["Part"].apply(part_fr)
 
     base = alt.Chart(rangs).encode(
@@ -114,11 +126,11 @@ def barres_classement(rangs, etiquette, valeur, couleur, echelle):
 
 
 # --- Anneau des parts -------------------------------------------
-def anneau(parts, colonne, valeur, echelle):
+def anneau(parts, colonne, valeur, echelle, decimales=0):
     """parts : tableau produit par classement(df, colonne, valeur)."""
     parts = parts.copy()
     parts["Part du total"] = parts["Part"].apply(part_fr)
-    parts["Valeur (texte)"] = parts[valeur].apply(nombre_fr)
+    parts["Valeur (texte)"] = parts[valeur].apply(nombre_fr, decimales=decimales)
     # Étiquette seulement pour les parts d'au moins 3 % (sinon elles se chevauchent) ;
     # les petites parts restent consultables au survol.
     parts["Étiquette"] = parts["Part du total"].where(parts["Part"] >= 0.03, "")
@@ -137,3 +149,25 @@ def anneau(parts, colonne, valeur, echelle):
     )
     etiquettes = base.mark_text(radius=140, fontSize=13).encode(text="Étiquette:N")
     return (arcs + etiquettes).properties(height=340).configure(locale=LOCALE_FR)
+
+
+# --- Barres empilées (ex. tranches d'âge par sexe) -----------------
+def barres_empilees(tableau, x, couleur, valeur, echelle, ordre_x, decimales=0):
+    """tableau : une ligne par couple (x, couleur) avec la colonne `valeur`.
+    ordre_x : ordre d'affichage des barres (ex. tranches d'âge croissantes).
+    couleur = None : barres d'une seule couleur (une seule série)."""
+    tableau = tableau.copy()
+    tableau["Valeur (texte)"] = tableau[valeur].apply(nombre_fr, decimales=decimales)
+    encodage = {
+        "x": alt.X(f"{x}:N", sort=ordre_x, title=None, axis=alt.Axis(labelAngle=0)),
+        "y": alt.Y(f"{valeur}:Q", title=valeur),
+        "tooltip": [f"{x}:N"] + ([f"{couleur}:N"] if couleur else [])
+                   + [alt.Tooltip("Valeur (texte):N", title=valeur)],
+    }
+    if couleur:
+        encodage["color"] = alt.Color(f"{couleur}:N", scale=echelle,
+                                      legend=_legende(tableau[couleur].unique()))
+        barres = alt.Chart(tableau).mark_bar().encode(**encodage)
+    else:
+        barres = alt.Chart(tableau).mark_bar(color=COULEUR_UNIQUE).encode(**encodage)
+    return barres.configure(locale=LOCALE_FR)

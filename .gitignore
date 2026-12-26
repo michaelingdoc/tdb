@@ -22,3 +22,11 @@ desktop.ini
 
 # Dossier d'outils locaux (non lié au tableau de bord)
 .agents/
+
+
+# Données des personnels : données individuelles (âge, sexe, grade, absences),
+# réidentifiables même sans nom. Elles restent sur le poste, jamais sur GitHub (dépôt public).
+data/personnels*.csv
+
+# Réglages locaux d'outils (Claude Code…)
+.claude/
