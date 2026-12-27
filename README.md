@@ -12,7 +12,8 @@ pages/              # une page par thème
   virtuelles.py     # Visites virtuelles (data/virtuelles.csv)
   personnels.py     # Personnels : vue publique (data/effectifs_*.csv) et,
                     # sur le poste seulement, vue détaillée (data/personnels*.csv)
-  esgbu.py, prets.py, commandes.py   # pages à venir
+  esgbu.py          # ESGBU (data/esgbu.csv) : par catégorie, comparaison de deux années
+  prets.py, commandes.py   # pages à venir
 src/                # briques partagées par toutes les pages
   donnees.py        # lecture et préparation des CSV
   filtres.py        # filtres de la barre latérale
@@ -38,6 +39,11 @@ streamlit run app.py
 1. Exporter le tableur en CSV (UTF-8, séparateur `;`).
 2. Remplacer le fichier dans `data/` en gardant les mêmes noms de colonnes.
 3. `git add .`, `git commit -m "Mise à jour des données"`, `git push`.
+
+## Mettre à jour l'ESGBU
+
+Compléter la colonne de la nouvelle année (2026, 2027…) dans `data/esgbu.csv` :
+la page la prend en compte automatiquement (les colonnes d'années vides sont ignorées).
 
 ## Mettre à jour les personnels
 

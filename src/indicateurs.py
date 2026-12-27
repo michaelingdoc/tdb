@@ -229,3 +229,32 @@ def controle_qualite_personnels(df):
         lignes.append({"Contrôle": "Grade écrit de plusieurs façons", "Années": "",
                        "Lignes": len(variantes), "ID agent": " ; ".join(variantes)})
     return pd.DataFrame(lignes)
+
+
+# --- ESGBU : comparaison de deux années quelconques ------------------------
+def nombre_auto(n):
+    """Nombre à la française, avec des décimales seulement si nécessaire :
+    1234 -> '1 234' ; 182.8 -> '182,8' ; 188.25 -> '188,25'."""
+    if n is None or pd.isna(n):
+        return "-"
+    if float(n).is_integer():
+        return nombre_fr(n)
+    return nombre_fr(n, 2).rstrip("0").rstrip(",")
+
+
+def comparer_deux_annees(df, annee_depart, annee_arrivee):
+    """Pour chaque indicateur : valeur de l'année de départ, de l'année
+    d'arrivée, écart (arrivée - départ) et évolution en %.
+    L'évolution est vide si la valeur de départ vaut 0 (non calculable).
+    df : tableau long (Indicateur, Année, Valeur)."""
+    large = df.pivot_table(index="Indicateur", columns="Année", values="Valeur",
+                           aggfunc="sum", sort=False)
+    resultat = pd.DataFrame({
+        "Indicateur": large.index,
+        "Départ": large[annee_depart].values,
+        "Arrivée": large[annee_arrivee].values,
+    })
+    resultat["Écart"] = resultat["Arrivée"] - resultat["Départ"]
+    resultat["Évolution"] = (resultat["Écart"] / resultat["Départ"]).where(
+        resultat["Départ"] != 0)
+    return resultat

@@ -171,3 +171,27 @@ def barres_empilees(tableau, x, couleur, valeur, echelle, ordre_x, decimales=0):
     else:
         barres = alt.Chart(tableau).mark_bar(color=COULEUR_UNIQUE).encode(**encodage)
     return barres.configure(locale=LOCALE_FR)
+
+
+# --- ESGBU : série annuelle, deux années mises en évidence -------------------
+COULEUR_ATTENUEE = "#c5d9f1"      # même teinte, très claire : les autres années
+
+
+def barres_deux_annees(serie, annee_depart, annee_arrivee):
+    """serie : tableau Année / Valeur / Valeur (texte) pour UN indicateur.
+    Les deux années comparées sont en couleur pleine, les autres atténuées."""
+    comparees = [annee_depart, annee_arrivee]
+    base = alt.Chart(serie).encode(
+        x=alt.X("Année:O", title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("Valeur:Q", title=None),
+    )
+    barres = base.mark_bar(cornerRadiusEnd=4).encode(
+        color=alt.condition(alt.FieldOneOfPredicate(field="Année", oneOf=comparees),
+                            alt.value(COULEUR_UNIQUE), alt.value(COULEUR_ATTENUEE)),
+        tooltip=["Année:O", alt.Tooltip("Valeur (texte):N", title="Valeur")],
+    )
+    # Valeur écrite au-dessus des deux barres comparées seulement
+    etiquettes = base.transform_filter(
+        alt.FieldOneOfPredicate(field="Année", oneOf=comparees)
+    ).mark_text(dy=-8).encode(text="Valeur (texte):N")
+    return (barres + etiquettes).properties(height=320).configure(locale=LOCALE_FR)

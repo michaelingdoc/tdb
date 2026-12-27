@@ -149,3 +149,37 @@ def charger_effectifs_publics(structures=FICHIER_STRUCTURES,
         return None, None
     lire = dict(sep=";", encoding="utf-8-sig", decimal=",")
     return pd.read_csv(structures, **lire), pd.read_csv(repartitions, **lire)
+
+
+# --- ESGBU ---------------------------------------------------------------
+@st.cache_data
+def charger_esgbu(chemin="data/esgbu.csv"):
+    """Indicateurs de l'enquête ESGBU (base publique), un indicateur par ligne
+    et une colonne par année (2013, 2014, …). Les colonnes d'années vides
+    (années futures) sont ignorées : elles apparaîtront dès qu'elles seront remplies.
+
+    Renvoie un tableau « long » : Catégorie, Indicateur, Code, Année, Valeur."""
+    df = pd.read_csv(chemin, sep=";", encoding="utf-8-sig", dtype=str)
+    annees = [c for c in df.columns if c.strip().isdigit()]
+
+    # Libellés : espaces ou tabulations parasites retirés ; si deux indicateurs
+    # portent le même libellé, on ajoute leur code (ITEMS_2) pour les distinguer.
+    df["ITEMS"] = df["ITEMS"].str.strip()
+    doublons = df["ITEMS"].duplicated(keep=False)
+    df.loc[doublons, "ITEMS"] = df.loc[doublons, "ITEMS"] + " (" + df.loc[doublons, "ITEMS_2"] + ")"
+
+    long = df.melt(id_vars=["ITEMS", "ITEMS_2", "CATEGORIE"], value_vars=annees,
+                   var_name="Année", value_name="Valeur")
+    long = long.dropna(subset=["Valeur"])
+    # Nombres saisis « à la française » : espaces de milliers, virgule décimale
+    long["Valeur"] = pd.to_numeric(
+        long["Valeur"].str.replace("[\\s\xa0\u202f]", "", regex=True)
+                      .str.replace(",", ".", regex=False)
+    )
+    long["Année"] = long["Année"].astype(int)
+    long = long.rename(columns={"ITEMS": "Indicateur", "ITEMS_2": "Code",
+                                "CATEGORIE": "Catégorie"})
+    # Ordre d'origine des indicateurs dans le fichier (pour les listes)
+    ordre = {nom: i for i, nom in enumerate(df["ITEMS"])}
+    long["Ordre"] = long["Indicateur"].map(ordre)
+    return long.sort_values(["Ordre", "Année"]).reset_index(drop=True)
