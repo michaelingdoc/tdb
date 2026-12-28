@@ -12,7 +12,8 @@ st.set_page_config(page_title="TDB bibliothèques", page_icon="📚", layout="wi
 
 # Une ligne par page : fichier, titre affiché dans le menu, icône
 pages = [
-    st.Page("pages/entrees.py", title="Entrées", icon="🚪", default=True),
+    st.Page("pages/grandschiffres.py", title="Grands chiffres", icon="🏛️", default=True),
+    st.Page("pages/entrees.py", title="Entrées", icon="🚪"),
     st.Page("pages/virtuelles.py", title="Visites virtuelles", icon="🖱️"),
     st.Page("pages/esgbu.py", title="ESGBU", icon="📊"),
     st.Page("pages/prets.py", title="Prêts", icon="📖"),

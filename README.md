@@ -8,6 +8,7 @@ En ligne : https://scdamu-tdb.streamlit.app
 ```
 app.py              # point d'entrée : réglages et menu des pages
 pages/              # une page par thème
+  grandschiffres.py # Grands chiffres : fichier + API + pages web (config/sources.toml)
   entrees.py        # Entrées (data/entrees.csv)
   virtuelles.py     # Visites virtuelles (data/virtuelles.csv)
   personnels.py     # Personnels : vue publique (data/effectifs_*.csv) et,
@@ -20,8 +21,12 @@ src/                # briques partagées par toutes les pages
   indicateurs.py    # calculs (N / N-1, classements, parts…)
   graphiques.py     # graphiques et charte des couleurs
   agregation.py     # personnels : agrégation et secret statistique
+  collecte.py       # récupération sécurisée : fichier, API, pages web (avec cache)
+config/
+  sources.toml      # LISTE DES SOURCES des grands chiffres (à modifier ici, pas dans le code)
 outils/
   agreger_personnels.py   # génère les fichiers publics des personnels
+  tester_sources.py       # teste toutes les sources de config/sources.toml
 data/               # fichiers CSV
 ```
 
@@ -39,6 +44,17 @@ streamlit run app.py
 1. Exporter le tableur en CSV (UTF-8, séparateur `;`).
 2. Remplacer le fichier dans `data/` en gardant les mêmes noms de colonnes.
 3. `git add .`, `git commit -m "Mise à jour des données"`, `git push`.
+
+## Grands chiffres : ajouter ou modifier une source
+
+1. Les chiffres annuels et mensuels : `data/synthese.csv` (LIBELLÉ,VALEUR,PÉRIODE).
+   Mettre aussi à jour `[fichier.periodes]` et `date_des_chiffres` dans `config/sources.toml`.
+2. Nouvelle API, nouvelle page web, nouvelle ligne du fichier : copier un bloc
+   `[[indicateur]]` dans `config/sources.toml` et l'adapter. Pour un nouveau site,
+   ajouter son domaine dans `domaines_autorises` (sinon il est refusé).
+3. Vérifier : `python outils\tester_sources.py` (chaque source est interrogée pour de vrai).
+4. Clés d'accès éventuelles : uniquement dans `.streamlit/secrets.toml` (non publié)
+   et dans les « Secrets » de Streamlit Cloud, jamais dans le dépôt.
 
 ## Mettre à jour l'ESGBU
 

@@ -1,0 +1,218 @@
+# ============================================================
+# TDB - Sources de la page « Grands chiffres » (et plus tard « Prêts »)
+#
+# Pour AJOUTER un indicateur : copier un bloc [[indicateur]] du même type,
+# lui donner un identifiant unique (id) et adapter les valeurs.
+# Pour MODIFIER une API ou une page : changer url / chemin_json / motif.
+# Aucun code Python à toucher. Vérifier ensuite avec :
+#     python outils\tester_sources.py
+#
+# Trois types de sources :
+#   type = "csv"       -> une ligne du fichier data/synthese.csv
+#   type = "api"       -> une valeur dans une réponse JSON
+#   type = "scraping"  -> une valeur repérée dans une page web (expression régulière)
+# ============================================================
+
+[parametres]
+# SÉCURITÉ : seuls ces domaines peuvent être interrogés (https uniquement).
+# Une URL vers un autre domaine est refusée, même après une redirection.
+domaines_autorises = [
+    "catalogue.univ-amu.fr",
+    "api.archives-ouvertes.fr",
+    "olap.openapc.net",
+    "theses.fr",
+    "odyssee.univ-amu.fr",
+]
+delai_max_secondes = 10          # au-delà, la source est déclarée indisponible
+taille_max_octets = 3_000_000    # réponse plus grosse : refusée (3 Mo)
+redirections_max = 3
+# Identification honnête du tableau de bord auprès des sites interrogés
+user_agent = "TDB-SCD-AMU/1.0 (+https://scdamu-tdb.streamlit.app)"
+# Délai minimum entre deux clics sur « Actualiser » (protège les sites interrogés)
+actualisation_min_secondes = 60
+
+
+# --- Fichier des grands chiffres --------------------------------------------
+# Format : LIBELLÉ,VALEUR,PÉRIODE (sans ligne d'en-tête), comme data/synthese.csv
+[fichier]
+chemin = "data/synthese.csv"
+date_des_chiffres = "31/12/2026"
+
+# Libellé affiché pour chaque code de période de la 3e colonne.
+# À METTRE À JOUR début 2028 : "AAAA-1" = "2026" et "AAAA" = "2027".
+[fichier.periodes]
+"AAAA-1" = "2025"
+"AAAA" = "2026"
+"MOIS" = "mois en cours"
+
+
+# ============================================================
+# INDICATEURS (affichés dans cet ordre, regroupés par « groupe »)
+# Dans « groupe », {periode} est remplacé par le libellé de la période.
+# ============================================================
+
+# --- Fichier : année --------------------------------------------------------
+[[indicateur]]
+id = "prets_annee"
+type = "csv"
+libelle = "Prêts"
+groupe = "Grands indicateurs — {periode}"
+ligne = "PRÊTS"
+periode = "AAAA-1"
+
+[[indicateur]]
+id = "copies_annee"
+type = "csv"
+libelle = "Copies-impressions"
+groupe = "Grands indicateurs — {periode}"
+ligne = "COPIEURS"
+periode = "AAAA-1"
+
+[[indicateur]]
+id = "libcal_annee"
+type = "csv"
+libelle = "Réservations de salles"
+groupe = "Grands indicateurs — {periode}"
+ligne = "LIBCAL"
+periode = "AAAA-1"
+
+[[indicateur]]
+id = "tchats_annee"
+type = "csv"
+libelle = "Tchats"
+groupe = "Grands indicateurs — {periode}"
+ligne = "BESOIN AIDE tchats"
+periode = "AAAA-1"
+
+# --- Fichier : année en cours (valeurs ajoutées début 2027) -------------------
+[[indicateur]]
+id = "prets_annee_n"
+type = "csv"
+libelle = "Prêts"
+groupe = "Grands indicateurs — {periode}"
+ligne = "PRÊTS"
+periode = "AAAA"
+
+[[indicateur]]
+id = "copies_annee_n"
+type = "csv"
+libelle = "Copies-impressions"
+groupe = "Grands indicateurs — {periode}"
+ligne = "COPIEURS"
+periode = "AAAA"
+
+[[indicateur]]
+id = "libcal_annee_n"
+type = "csv"
+libelle = "Réservations de salles"
+groupe = "Grands indicateurs — {periode}"
+ligne = "LIBCAL"
+periode = "AAAA"
+
+[[indicateur]]
+id = "tchats_annee_n"
+type = "csv"
+libelle = "Tchats"
+groupe = "Grands indicateurs — {periode}"
+ligne = "BESOIN AIDE tchats"
+periode = "AAAA"
+
+# --- Fichier : mois ---------------------------------------------------------
+[[indicateur]]
+id = "prets_mois"
+type = "csv"
+libelle = "Prêts"
+groupe = "Grands indicateurs — {periode}"
+ligne = "PRÊTS"
+periode = "MOIS"
+
+[[indicateur]]
+id = "copies_mois"
+type = "csv"
+libelle = "Copies-impressions"
+groupe = "Grands indicateurs — {periode}"
+ligne = "COPIEURS"
+periode = "MOIS"
+
+[[indicateur]]
+id = "libcal_mois"
+type = "csv"
+libelle = "Réservations de salles"
+groupe = "Grands indicateurs — {periode}"
+ligne = "LIBCAL"
+periode = "MOIS"
+
+[[indicateur]]
+id = "tchats_mois"
+type = "csv"
+libelle = "Tchats"
+groupe = "Grands indicateurs — {periode}"
+ligne = "BESOIN AIDE tchats"
+periode = "MOIS"
+
+# --- API : bibliothèque, en temps réel ---------------------------------------
+[[indicateur]]
+id = "prets_en_cours"
+type = "api"
+libelle = "Prêts en cours"
+groupe = "Bibliothèque, en temps réel"
+source = "Koha (rapport public n° 1198)"
+url = "https://catalogue.univ-amu.fr/cgi-bin/koha/svc/report?id=1198&annotated=1"
+# Chemin dans la réponse JSON : 1er élément de la liste, puis la clé
+chemin_json = [0, "Nombre de prets en cours"]
+cache_minutes = 15
+
+# --- API : publications, en temps réel ---------------------------------------
+[[indicateur]]
+id = "hal_amu"
+type = "api"
+libelle = "HAL AMU (documents avec fichier)"
+groupe = "Publications, en temps réel"
+source = "API HAL"
+url = "https://api.archives-ouvertes.fr/search/?q=*&fq=collCode_s:UNIV-AMU&fq=submitType_s:file&start=0&rows=0&omitHeader=true&facet.mincount=1&facet=true&facet.limit=10000&facet.sort=count"
+chemin_json = ["response", "numFound"]
+cache_minutes = 60
+
+[[indicateur]]
+id = "dumas_amu"
+type = "api"
+libelle = "DUMAS AMU"
+groupe = "Publications, en temps réel"
+source = "API HAL"
+url = "https://api.archives-ouvertes.fr/search/?q=*&fq=collCode_s:MEM-UNIV-AMU&fq=submitType_s:file&start=0&rows=0&omitHeader=true&facet.mincount=1&facet=true&facet.limit=10000&facet.sort=count"
+chemin_json = ["response", "numFound"]
+cache_minutes = 60
+
+# --- Page web (scraping) ------------------------------------------------------
+[[indicateur]]
+id = "theses"
+type = "scraping"
+libelle = "Thèses"
+groupe = "Publications, en temps réel"
+source = "theses.fr"
+url = "https://theses.fr/15863621X"
+# Expression régulière : la valeur est dans le groupe nommé (?P<valeur>…)
+motif = '<h3(?:\s+[^>]*)?>(?P<valeur>\d+)[^\d<]*?</h3>'
+cache_minutes = 1440
+
+[[indicateur]]
+id = "odyssee"
+type = "scraping"
+libelle = "Odyssée (contenus)"
+groupe = "Publications, en temps réel"
+source = "odyssee.univ-amu.fr"
+url = "https://odyssee.univ-amu.fr/items/browse"
+motif = '<h1>Parcourir les contenus \((?P<valeur>\d+)[^\d]*\s*total\)</h1>'
+cache_minutes = 1440
+
+# --- API : coûts de publication -----------------------------------------------
+[[indicateur]]
+id = "openapc_2024"
+type = "api"
+libelle = "OpenAPC 2024 (frais de publication)"
+groupe = "Publications, en temps réel"
+source = "OpenAPC"
+url = "https://olap.openapc.net/cube/aix_marseille_u/aggregate?drilldown=period&cut=period:2024&measures=euro"
+chemin_json = ["cells", 0, "apc_amount_sum"]
+unite = "€"
+cache_minutes = 1440
