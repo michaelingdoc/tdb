@@ -22,6 +22,7 @@ domaines_autorises = [
     "olap.openapc.net",
     "theses.fr",
     "odyssee.univ-amu.fr",
+    "erd-miquel.univ-amu.fr",        # relais Koha (relais/releve_koha.php)
 ]
 delai_max_secondes = 10          # au-delà, la source est déclarée indisponible
 taille_max_octets = 3_000_000    # réponse plus grosse : refusée (3 Mo)
@@ -156,10 +157,14 @@ id = "prets_en_cours"
 type = "api"
 libelle = "Prêts en cours"
 groupe = "Bibliothèque, en temps réel"
-source = "Koha (rapport public n° 1198)"
-url = "https://catalogue.univ-amu.fr/cgi-bin/koha/svc/report?id=1198&annotated=1"
-# Chemin dans la réponse JSON : 1er élément de la liste, puis la clé
-chemin_json = [0, "Nombre de prets en cours"]
+source = "Koha (rapport public n° 1198), via le relais de l’université"
+# Koha est protégé par un anti-robots (Anubis) : on passe par le relais PHP
+# (relais/releve_koha.php), qui interroge Koha au plus toutes les 15 minutes.
+# Si une exception Anubis est accordée un jour, revenir à l'URL directe :
+#   https://catalogue.univ-amu.fr/cgi-bin/koha/svc/report?id=1198&annotated=1
+#   chemin_json = [0, "Nombre de prets en cours"]
+url = "https://erd-miquel.univ-amu.fr/_Tableau_de_bord/scripts_php/releve_koha.php"
+chemin_json = ["valeurs", "prets_en_cours"]
 cache_minutes = 15
 
 # --- API : publications, en temps réel ---------------------------------------
