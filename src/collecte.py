@@ -31,6 +31,7 @@ import time
 import tomllib
 from dataclasses import dataclass
 from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -38,6 +39,14 @@ import requests
 import streamlit as st
 
 RACINE = Path(__file__).resolve().parent.parent
+
+# Heure affichée : toujours celle de Paris. Les serveurs de Streamlit Cloud
+# sont réglés en temps universel (UTC), soit une heure de moins en hiver.
+# Sous Windows, il faut le paquet « tzdata » (dans requirements.txt).
+try:
+    FUSEAU = ZoneInfo("Europe/Paris")
+except ZoneInfoNotFoundError:          # tzdata absent : heure locale de la machine
+    FUSEAU = None
 FICHIER_CONFIGURATION = RACINE / "config" / "sources.toml"
 journal = logging.getLogger("tdb.collecte")
 
@@ -299,7 +308,7 @@ def recuperer(indicateur, parametres, fichier):
         id=indicateur["id"], libelle=indicateur["libelle"], groupe=indicateur["groupe"],
         type=indicateur.get("type", "?"), source=indicateur.get("source", ""),
         unite=indicateur.get("unite", ""),
-        horodatage=datetime.now().strftime("%d/%m/%Y %H:%M"),
+        horodatage=datetime.now(FUSEAU).strftime("%d/%m/%Y %H:%M"),
     )
     if "erreur" in indicateur:
         resultat.message = "configuration à corriger"
